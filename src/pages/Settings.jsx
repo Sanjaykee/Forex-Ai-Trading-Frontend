@@ -22,14 +22,14 @@ export default function Settings() {
     {
       model_code: 'U6_SNIPER',
       display_name: 'U6 Sniper',
-      description: 'High-WR A++ Tier (Top 5 pairs, Pure SMC, No Judas open, D1 ADX >= 20)',
+      description: 'High-WR A++ Tier (Top 8 Sniper pairs, Pure SMC, No Judas open, D1 ADX >= 20)',
       is_enabled: true,
       risk_usd: 1,
     },
     {
       model_code: 'U1_STANDARD',
       display_name: 'U1 Standard',
-      description: 'Base H4-aligned setups across all 8 pairs (incl. Asian Fade & Judas hours)',
+      description: 'Base H4-aligned setups across active clean pairs (incl. Asian Fade & Judas hours)',
       is_enabled: true,
       risk_usd: 1,
     },
