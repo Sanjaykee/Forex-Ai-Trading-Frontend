@@ -18,6 +18,22 @@ export default function Settings() {
   const [ctraderStatus, setCtraderStatus] = useState(null)
   const [savingCtrader, setSavingCtrader] = useState(false)
   const [mt5Status, setMt5Status] = useState(null)
+  const [strategyModels, setStrategyModels] = useState([
+    {
+      model_code: 'U6_SNIPER',
+      display_name: 'U6 Sniper',
+      description: 'High-WR A++ Tier (Top 8 Sniper pairs, Pure SMC, No Judas open, D1 ADX >= 20)',
+      is_enabled: true,
+      risk_usd: 1,
+    },
+    {
+      model_code: 'U1_STANDARD',
+      display_name: 'U1 Standard',
+      description: 'Base H4-aligned setups (8 clean pairs, D1 ADX >= 18, 1:2.0 RR, Asian + London)',
+      is_enabled: true,
+      risk_usd: 1,
+    },
+  ])
   const [loading, setLoading] = useState(true)
   const [saved, setSaved]     = useState('')
 
@@ -31,6 +47,13 @@ export default function Settings() {
           max_losses_day: parseInt(s.max_losses_day  || 2),
           rr_ratio:       parseFloat(s.rr_ratio      || 2),
         })
+        if (Array.isArray(s.strategy_models) && s.strategy_models.length > 0) {
+          setStrategyModels(s.strategy_models.map(m => ({
+            ...m,
+            is_enabled: !!m.is_enabled,
+            risk_usd:   m.risk_usd ?? 1,
+          })))
+        }
         setDataSource(s.data_source || 'yfinance')
         setHasPassword(!!s.has_mt5_password)
         setTelegramChatId(s.telegram_chat_id || '')
@@ -139,7 +162,7 @@ export default function Settings() {
   const handleDataSourceChange = async (val) => {
     setDataSource(val)
     try {
-      await settingsAPI.update({ ...risk, data_source: val, telegram_chat_id: telegramChatId })
+      await settingsAPI.update({ ...risk, data_source: val, telegram_chat_id: telegramChatId, execution_mode: execMode })
       setSaved(`Data source switched to ${val === 'mt5' ? 'MetaTrader 5 Desktop' : 'MetaApi Cloud'}`)
       setTimeout(() => setSaved(''), 3000)
     } catch (e) {
@@ -212,10 +235,51 @@ export default function Settings() {
     }
   }
 
+  const toggleModel = (code) => {
+    setStrategyModels(prev =>
+      prev.map(m => m.model_code === code ? { ...m, is_enabled: !m.is_enabled } : m)
+    )
+  }
+
+  const updateModelRisk = (code, val) => {
+    setStrategyModels(prev =>
+      prev.map(m => m.model_code === code
+        ? { ...m, risk_usd: val === '' ? '' : Math.max(0, parseFloat(val) || 0) }
+        : m
+      )
+    )
+  }
+
+  const applyModelPreset = (enabledCodes) => {
+    const allowed = new Set(enabledCodes)
+    setStrategyModels(prev =>
+      prev.map(m => ({ ...m, is_enabled: allowed.has(m.model_code) }))
+    )
+  }
+
   const saveRisk = async () => {
-    await settingsAPI.update({ ...risk, data_source: dataSource, telegram_chat_id: telegramChatId })
-    setSaved('Settings saved!')
-    setTimeout(() => setSaved(''), 3000)
+    const sanitizedModels = strategyModels.map(m => ({
+      model_code:   m.model_code,
+      display_name: m.display_name,
+      description:  m.description || '',
+      is_enabled:   !!m.is_enabled,
+      risk_usd:     parseFloat(m.risk_usd) > 0 ? parseFloat(m.risk_usd) : 0,
+    }))
+    try {
+      await settingsAPI.update({
+        ...risk,
+        data_source:      dataSource,
+        telegram_chat_id: telegramChatId,
+        execution_mode:   execMode,
+        strategy_models:  sanitizedModels,
+      })
+      setStrategyModels(sanitizedModels)
+      setSaved('Settings & Strategy Models saved!')
+      setTimeout(() => setSaved(''), 3000)
+    } catch (e) {
+      setSaved('Failed to save settings')
+      setTimeout(() => setSaved(''), 4000)
+    }
   }
 
   if (loading) return <Loader />
@@ -480,21 +544,113 @@ export default function Settings() {
 
 
 
-      <div className="bg-card border border-border rounded-xl p-6 space-y-4">
-        <h3 className="font-semibold text-white">Risk Management</h3>
-        {[
-          { label: 'Max Risk Per Trade ($)', key: 'max_risk_usd',   step: 0.5  },
-          { label: 'Max Trades Per Day',     key: 'max_trades_day', step: 1    },
-          { label: 'Max Losses Per Day',     key: 'max_losses_day', step: 1    },
-          { label: 'Risk:Reward Ratio (1:X)',key: 'rr_ratio',       step: 0.5  },
-        ].map(({ label, key, step }) => (
-          <div key={key}>
-            <label className="text-xs text-wait block mb-1">{label}</label>
-            <input type="number" step={step} min={0}
-              className="w-full bg-dark border border-border rounded-lg px-4 py-2 text-white text-sm outline-none focus:border-accent"
-              value={risk[key]} onChange={e => setRisk({ ...risk, [key]: parseFloat(e.target.value) })} />
+      <div className="bg-card border border-border rounded-xl p-6 space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 className="font-semibold text-white">Strategy Models & Per-Model Risk ($)</h3>
+            <p className="text-xs text-wait mt-0.5">
+              Choose which model(s) the bot trades &amp; alerts on, and set each model&apos;s exact $ risk.
+            </p>
           </div>
-        ))}
+          <div className="flex flex-wrap gap-1.5">
+            {[
+              { label: 'U6 Sniper Only', codes: ['U6_SNIPER'] },
+              { label: 'U1 Only',        codes: ['U1_STANDARD'] },
+              { label: 'Both / All',     codes: strategyModels.map(m => m.model_code) },
+            ].map(preset => {
+              const activeMatch =
+                strategyModels.length > 0 &&
+                strategyModels.every(m => preset.codes.includes(m.model_code) === !!m.is_enabled)
+              return (
+                <button
+                  key={preset.label}
+                  type="button"
+                  onClick={() => applyModelPreset(preset.codes)}
+                  className={`px-2.5 py-1 text-[11px] font-medium rounded-md border transition-colors ${
+                    activeMatch
+                      ? 'border-accent bg-accent/20 text-white'
+                      : 'border-border bg-dark text-wait hover:text-white'
+                  }`}
+                >
+                  {preset.label}
+                </button>
+              )
+            })}
+          </div>
+        </div>
+
+        <div className="space-y-3">
+          {strategyModels.map(m => (
+            <div
+              key={m.model_code}
+              className={`p-4 rounded-xl border transition-colors ${
+                m.is_enabled ? 'border-accent bg-accent/10' : 'border-border bg-dark/60 opacity-75'
+              }`}
+            >
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <label className="flex items-start gap-3 cursor-pointer flex-1 min-w-[200px]">
+                  <input
+                    type="checkbox"
+                    checked={!!m.is_enabled}
+                    onChange={() => toggleModel(m.model_code)}
+                    className="mt-1 h-4 w-4 accent-indigo-500 rounded"
+                  />
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <span className="text-white text-sm font-semibold">{m.display_name}</span>
+                      <span className={`text-[10px] font-medium px-2 py-0.5 rounded border ${
+                        m.is_enabled
+                          ? 'text-buy bg-buy/10 border-buy/30'
+                          : 'text-wait bg-wait/10 border-border'
+                      }`}>
+                        {m.is_enabled ? '● ACTIVE' : 'OFF'}
+                      </span>
+                    </div>
+                    {m.description && (
+                      <p className="text-xs text-wait mt-1">{m.description}</p>
+                    )}
+                  </div>
+                </label>
+
+                <div className="w-36">
+                  <label className="text-[11px] text-wait block mb-1">Risk Per Trade ($)</label>
+                  <input
+                    type="number"
+                    step={0.5}
+                    min={0}
+                    className="w-full bg-dark border border-border rounded-lg px-3 py-1.5 text-white text-sm outline-none focus:border-accent"
+                    value={m.risk_usd}
+                    onChange={e => updateModelRisk(m.model_code, e.target.value)}
+                  />
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        {strategyModels.every(m => !m.is_enabled) && (
+          <p className="text-xs text-yellow-400 bg-yellow-400/10 border border-yellow-400/20 rounded-lg px-3 py-2">
+            ⚠️ No strategy model is enabled. Enable at least one model (e.g. U6 Sniper) for the bot to send alerts or execute trades.
+          </p>
+        )}
+
+        <div className="pt-2 border-t border-border space-y-4">
+          <h4 className="text-sm font-semibold text-white">Risk Management</h4>
+          {[
+            { label: 'Default Fallback Risk ($)', key: 'max_risk_usd',   step: 0.5 },
+            { label: 'Max Trades Per Day',        key: 'max_trades_day', step: 1   },
+            { label: 'Max Losses Per Day',        key: 'max_losses_day', step: 1   },
+            { label: 'Risk:Reward Ratio (1:X)',   key: 'rr_ratio',       step: 0.5 },
+          ].map(({ label, key, step }) => (
+            <div key={key}>
+              <label className="text-xs text-wait block mb-1">{label}</label>
+              <input type="number" step={step} min={0}
+                className="w-full bg-dark border border-border rounded-lg px-4 py-2 text-white text-sm outline-none focus:border-accent"
+                value={risk[key]} onChange={e => setRisk({ ...risk, [key]: e.target.value === '' ? 0 : parseFloat(e.target.value) })} />
+            </div>
+          ))}
+        </div>
+
         <Button onClick={saveRisk}>Save Settings</Button>
       </div>
     </div>
