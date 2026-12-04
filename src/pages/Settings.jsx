@@ -29,7 +29,7 @@ export default function Settings() {
     {
       model_code: 'U1_STANDARD',
       display_name: 'U1 Standard',
-      description: 'Base H4-aligned setups across active clean pairs (incl. Asian Fade & Judas hours)',
+      description: 'Base H4-aligned setups (8 clean pairs, D1 ADX >= 18, 1:2.0 RR, Asian + London)',
       is_enabled: true,
       risk_usd: 1,
     },
