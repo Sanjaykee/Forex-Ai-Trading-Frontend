@@ -1,7 +1,15 @@
 import { create } from 'zustand'
 
+const storedUser = (() => {
+  try {
+    return JSON.parse(localStorage.getItem('user') || 'null')
+  } catch {
+    return null
+  }
+})()
+
 const useStore = create((set) => ({
-  user:        null,
+  user:        storedUser,
   token:       localStorage.getItem('token') || null,
   signals:     [],
   trades:      [],
@@ -9,11 +17,18 @@ const useStore = create((set) => ({
 
   setAuth: (user, token) => {
     localStorage.setItem('token', token)
+    localStorage.setItem('user', JSON.stringify(user))
     set({ user, token })
+  },
+
+  setUser: (user) => {
+    localStorage.setItem('user', JSON.stringify(user))
+    set({ user })
   },
 
   logout: () => {
     localStorage.removeItem('token')
+    localStorage.removeItem('user')
     set({ user: null, token: null, signals: [], trades: [] })
   },
 

@@ -16,8 +16,20 @@ api.interceptors.request.use(config => {
 })
 
 export const authAPI = {
-  register: (data) => api.post('/auth/register', data),
-  login:    (data) => api.post('/auth/login', data),
+  checkEmail:  (email) => api.post('/auth/check-email', { email }),
+  setPassword: (data)  => api.post('/auth/set-password', data),
+  register:    (data)  => api.post('/auth/register', data),
+  login:       (data)  => api.post('/auth/login', data),
+  me:          ()      => api.get('/auth/me'),
+}
+
+export const adminAPI = {
+  listUsers:    ()         => api.get('/admin/users'),
+  createUser:   (data)     => api.post('/admin/users', data),
+  updateUser:   (id, data) => api.put(`/admin/users/${id}`, data),
+  deleteUser:   (id)       => api.delete(`/admin/users/${id}`),
+  resetPassword:(id)       => api.post(`/admin/users/${id}/reset-password`),
+  toggleActive: (id)       => api.post(`/admin/users/${id}/toggle-active`),
 }
 
 export const signalsAPI = {
