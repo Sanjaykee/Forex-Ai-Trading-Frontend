@@ -1,17 +1,15 @@
 import { useEffect, useState } from 'react'
 import { NavLink, useNavigate } from 'react-router-dom'
-import { LayoutDashboard, Radio, TrendingUp, BookOpen, BarChart2, Settings, LogOut, Bot, Users } from 'lucide-react'
+import { LayoutDashboard, TrendingUp, BookOpen, BarChart2, Settings, LogOut, Users } from 'lucide-react'
 import useStore from '../../store/signalStore'
 import { authAPI } from '../../services/api'
 import ConfirmModal from '../common/ConfirmModal'
 
 const nav = [
   { to: '/dashboard',   icon: LayoutDashboard, label: 'Dashboard'   },
-  { to: '/scanner',     icon: Radio,           label: 'Scanner'     },
   { to: '/signals',     icon: TrendingUp,      label: 'Signals'     },
   { to: '/trades',      icon: BookOpen,        label: 'Trades'      },
   { to: '/performance', icon: BarChart2,        label: 'Performance' },
-  { to: '/chat',        icon: Bot,             label: 'AI Chat'     },
   { to: '/settings',    icon: Settings,        label: 'Settings'    },
 ]
 

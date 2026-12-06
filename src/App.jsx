@@ -3,12 +3,10 @@ import useStore from './store/signalStore'
 import Layout      from './components/layout/Layout'
 import Login       from './pages/Login'
 import Dashboard   from './pages/Dashboard'
-import Scanner     from './pages/Scanner'
 import Signals     from './pages/Signals'
 import Trades      from './pages/Trades'
 import Performance from './pages/Performance'
 import Settings    from './pages/Settings'
-import Chat        from './pages/Chat'
 import AdminUsers  from './pages/AdminUsers'
 
 function Protected({ children }) {
@@ -33,11 +31,9 @@ export default function App() {
             <Layout>
               <Routes>
                 <Route path="/dashboard"   element={<Dashboard />}   />
-                <Route path="/scanner"     element={<Scanner />}     />
                 <Route path="/signals"     element={<Signals />}     />
                 <Route path="/trades"      element={<Trades />}      />
                 <Route path="/performance" element={<Performance />} />
-                <Route path="/chat"        element={<Chat />}        />
                 <Route path="/settings"    element={<Settings />}    />
                 <Route path="/admin/users" element={<AdminOnly><AdminUsers /></AdminOnly>} />
               </Routes>

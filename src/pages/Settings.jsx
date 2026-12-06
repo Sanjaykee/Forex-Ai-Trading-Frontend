@@ -1,15 +1,22 @@
 import { useEffect, useState } from 'react'
+import { Server, Send, SlidersHorizontal } from 'lucide-react'
 import { settingsAPI } from '../services/api'
 import { Button, Loader } from '../components/common'
+import useStore from '../store/signalStore'
 
 export default function Settings() {
+  const { user } = useStore()
+  const isAdmin  = (user?.role || '').toLowerCase() === 'admin'
+  const [activeTab, setActiveTab] = useState('broker') // 'broker' | 'telegram' | 'strategy'
   const [mt5, setMt5]         = useState({ mt5_login: '', mt5_password: '', mt5_server: '', telegram_chat_id: '' })
   const [risk, setRisk]       = useState({ max_risk_usd: 1, max_trades_day: 2, max_losses_day: 2, rr_ratio: 2 })
   const [dataSource, setDataSource] = useState('')
   const [hasPassword, setHasPassword] = useState(false)
   const [telegramChatId, setTelegramChatId] = useState('')
+  const [telegramGroupChatId, setTelegramGroupChatId] = useState('')
   const [telegramStatus, setTelegramStatus] = useState('')
   const [testingTelegram, setTestingTelegram] = useState(false)
+  const [testingGroupTelegram, setTestingGroupTelegram] = useState(false)
   const [execMode, setExecMode] = useState('manual')
   const [metaApi, setMetaApi] = useState({ token: '', account_id: '', region: 'backup-new-york' })
   const [metaApiStatus, setMetaApiStatus] = useState(null)
@@ -57,6 +64,7 @@ export default function Settings() {
         setDataSource(s.data_source || 'yfinance')
         setHasPassword(!!s.has_mt5_password)
         setTelegramChatId(s.telegram_chat_id || '')
+        if (s.telegram_group_chat_id !== undefined) setTelegramGroupChatId(s.telegram_group_chat_id || '')
         setExecMode(s.execution_mode || 'manual')
         setMt5(prev => ({
           ...prev,
@@ -129,12 +137,42 @@ export default function Settings() {
 
   const saveTelegram = async () => {
     try {
-      await settingsAPI.update({ ...risk, data_source: dataSource, telegram_chat_id: telegramChatId.trim(), execution_mode: execMode })
+      const payload = {
+        ...risk,
+        data_source: dataSource,
+        telegram_chat_id: telegramChatId.trim(),
+        execution_mode: execMode,
+      }
+      if (isAdmin) {
+        payload.telegram_group_chat_id = telegramGroupChatId.trim()
+      }
+      await settingsAPI.update(payload)
       setSaved('Telegram settings saved successfully!')
       setTimeout(() => setSaved(''), 4000)
     } catch (e) {
       setSaved('Failed to save Telegram settings')
       setTimeout(() => setSaved(''), 4000)
+    }
+  }
+
+  const testGroupTelegram = async () => {
+    if (!telegramGroupChatId.trim()) {
+      setTelegramStatus('⚠️ Please enter a Telegram Group Chat ID first (e.g. -100...).')
+      return
+    }
+    setTestingGroupTelegram(true)
+    setTelegramStatus('Sending test message to Telegram Group...')
+    try {
+      const res = await settingsAPI.testTelegram({ telegram_group_chat_id: telegramGroupChatId.trim() })
+      if (res.data?.success) {
+        setTelegramStatus('✅ Test message sent to Group! Check your Telegram group.')
+      } else {
+        setTelegramStatus(`⚠️ ${res.data?.message || 'Failed to send to group'}`)
+      }
+    } catch (e) {
+      setTelegramStatus('⚠️ Connection error. Check bot admin status in the group.')
+    } finally {
+      setTestingGroupTelegram(false)
     }
   }
 
@@ -285,31 +323,74 @@ export default function Settings() {
   if (loading) return <Loader />
 
   return (
-    <div className="space-y-6 max-w-2xl">
-      <h2 className="text-xl font-bold text-white">Settings</h2>
-      {saved && <p className="text-buy text-sm bg-buy/10 px-4 py-2 rounded-lg">{saved}</p>}
+    <div className="space-y-6 max-w-5xl">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div>
+          <h2 className="text-2xl font-bold text-white">Settings</h2>
+          <p className="text-xs text-wait mt-1">
+            Configure your broker connection, Telegram alerts, and strategy risk limits.
+          </p>
+        </div>
+        {saved && (
+          <p className="text-buy text-xs font-medium bg-buy/10 border border-buy/30 px-3.5 py-2 rounded-xl">
+            {saved}
+          </p>
+        )}
+      </div>
 
-      <div className="bg-card border border-border rounded-xl p-6 space-y-4">
-        <h3 className="font-semibold text-white">Data Source</h3>
-        <p className="text-xs text-wait">Choose where to fetch market data from</p>
+      {/* Top Navigation Tabs */}
+      <div className="inline-flex flex-wrap gap-1.5 bg-card border border-border p-1.5 rounded-xl">
         {[
-          { value: 'ctrader', label: 'cTrader Open API (IC Markets)', desc: 'Free forever — candles + live price + auto trade execution from cloud' },
-          { value: 'metaapi', label: 'MetaApi Cloud MT5', desc: 'Direct cloud connection to broker — trades open on MT5 mobile' },
-          { value: 'mt5',     label: 'MetaTrader 5 Desktop (Local PC)', desc: 'Requires MT5 terminal running on your Windows PC' },
-        ].map(opt => (
-          <label key={opt.value} className={`flex items-start gap-3 p-3 rounded-lg border cursor-pointer transition-colors ${
-            dataSource === opt.value ? 'border-accent bg-accent/10' : 'border-border'
-          }`}>
-            <input type="radio" name="dataSource" value={opt.value}
-              checked={dataSource === opt.value}
-              onChange={() => handleDataSourceChange(opt.value)}
-              className="mt-1 accent-indigo-500" />
-            <div>
-              <p className="text-white text-sm font-medium">{opt.label}</p>
-              <p className="text-wait text-xs">{opt.desc}</p>
-            </div>
-          </label>
-        ))}
+          { id: 'broker',   label: 'Broker & Data',    Icon: Server },
+          { id: 'telegram', label: 'Telegram & Mode',  Icon: Send },
+          { id: 'strategy', label: 'Strategy & Risk',  Icon: SlidersHorizontal },
+        ].map(({ id, label, Icon }) => {
+          const active = activeTab === id
+          return (
+            <button
+              key={id}
+              type="button"
+              onClick={() => setActiveTab(id)}
+              className={`inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-all ${
+                active
+                  ? 'bg-accent text-white shadow-md shadow-accent/20'
+                  : 'text-wait hover:text-white hover:bg-dark/60'
+              }`}
+            >
+              <Icon size={15} />
+              {label}
+            </button>
+          )
+        })}
+      </div>
+
+      {activeTab === 'broker' && (
+      <div className="space-y-6">
+      <div className="bg-card border border-border rounded-xl p-6 space-y-4">
+        <div>
+          <h3 className="font-semibold text-white">Data Source</h3>
+          <p className="text-xs text-wait mt-0.5">Choose where to fetch market data and execute trades</p>
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+          {[
+            { value: 'ctrader', label: 'cTrader Open API', desc: 'IC Markets cloud API — free forever' },
+            { value: 'metaapi', label: 'MetaApi Cloud MT5', desc: 'Direct cloud bridge to MT5 broker' },
+            { value: 'mt5',     label: 'MT5 Desktop (Local)', desc: 'Requires MT5 running on Windows' },
+          ].map(opt => (
+            <label key={opt.value} className={`flex items-start gap-3 p-3.5 rounded-xl border cursor-pointer transition-all ${
+              dataSource === opt.value ? 'border-accent bg-accent/10 shadow-sm' : 'border-border bg-dark/40 hover:border-white/20'
+            }`}>
+              <input type="radio" name="dataSource" value={opt.value}
+                checked={dataSource === opt.value}
+                onChange={() => handleDataSourceChange(opt.value)}
+                className="mt-1 accent-indigo-500" />
+              <div>
+                <p className="text-white text-sm font-medium">{opt.label}</p>
+                <p className="text-wait text-xs mt-0.5">{opt.desc}</p>
+              </div>
+            </label>
+          ))}
+        </div>
       </div>
 
       {dataSource === 'ctrader' && (
@@ -474,7 +555,10 @@ export default function Settings() {
         )}
       </div>
       )}
+      </div>
+      )}
 
+      {activeTab === 'telegram' && (
       <div className="bg-card border border-border rounded-xl p-6 space-y-4">
         <div className="flex items-center justify-between">
           <h3 className="font-semibold text-white">📱 Telegram Alerts (Mobile Push Notifications)</h3>
@@ -498,6 +582,33 @@ export default function Settings() {
             onChange={e => setTelegramChatId(e.target.value)}
           />
         </div>
+        {isAdmin && (
+          <div>
+            <label className="text-xs text-wait block mb-1">
+              Telegram Group Chat ID (Signal-Only Broadcast — No Approve Buttons)
+            </label>
+            <div className="flex gap-2">
+              <input
+                type="text"
+                placeholder="e.g. -1001234567890"
+                className="flex-1 bg-dark border border-border rounded-lg px-4 py-2 text-white text-sm outline-none focus:border-accent"
+                value={telegramGroupChatId}
+                onChange={e => setTelegramGroupChatId(e.target.value)}
+              />
+              <button
+                type="button"
+                onClick={testGroupTelegram}
+                disabled={testingGroupTelegram}
+                className="px-3 py-2 text-xs font-semibold text-white bg-dark border border-border hover:border-accent rounded-lg transition-colors shrink-0"
+              >
+                {testingGroupTelegram ? 'Testing...' : 'Test Group'}
+              </button>
+            </div>
+            <p className="text-[11px] text-wait mt-1">
+              Add your bot as Admin in the Telegram group and paste the negative Group ID (-100...). Receives Signal, Missed/Cancelled, and Win/Loss alerts once per signal.
+            </p>
+          </div>
+        )}
         {telegramStatus && (
           <p className="text-xs px-3 py-1.5 rounded bg-dark border border-border text-white">
             {telegramStatus}
@@ -541,9 +652,9 @@ export default function Settings() {
           </button>
         </div>
       </div>
+      )}
 
-
-
+      {activeTab === 'strategy' && (
       <div className="bg-card border border-border rounded-xl p-6 space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
@@ -634,25 +745,28 @@ export default function Settings() {
           </p>
         )}
 
-        <div className="pt-2 border-t border-border space-y-4">
+        <div className="pt-4 border-t border-border space-y-4">
           <h4 className="text-sm font-semibold text-white">Risk Management</h4>
-          {[
-            { label: 'Default Fallback Risk ($)', key: 'max_risk_usd',   step: 0.5 },
-            { label: 'Max Trades Per Day',        key: 'max_trades_day', step: 1   },
-            { label: 'Max Losses Per Day',        key: 'max_losses_day', step: 1   },
-            { label: 'Risk:Reward Ratio (1:X)',   key: 'rr_ratio',       step: 0.5 },
-          ].map(({ label, key, step }) => (
-            <div key={key}>
-              <label className="text-xs text-wait block mb-1">{label}</label>
-              <input type="number" step={step} min={0}
-                className="w-full bg-dark border border-border rounded-lg px-4 py-2 text-white text-sm outline-none focus:border-accent"
-                value={risk[key]} onChange={e => setRisk({ ...risk, [key]: e.target.value === '' ? 0 : parseFloat(e.target.value) })} />
-            </div>
-          ))}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {[
+              { label: 'Default Fallback Risk ($)', key: 'max_risk_usd',   step: 0.5 },
+              { label: 'Max Trades Per Day',        key: 'max_trades_day', step: 1   },
+              { label: 'Max Losses Per Day',        key: 'max_losses_day', step: 1   },
+              { label: 'Risk:Reward Ratio (1:X)',   key: 'rr_ratio',       step: 0.5 },
+            ].map(({ label, key, step }) => (
+              <div key={key}>
+                <label className="text-xs text-wait block mb-1">{label}</label>
+                <input type="number" step={step} min={0}
+                  className="w-full bg-dark border border-border rounded-lg px-4 py-2 text-white text-sm outline-none focus:border-accent"
+                  value={risk[key]} onChange={e => setRisk({ ...risk, [key]: e.target.value === '' ? 0 : parseFloat(e.target.value) })} />
+              </div>
+            ))}
+          </div>
         </div>
 
         <Button onClick={saveRisk}>Save Settings</Button>
       </div>
+      )}
     </div>
   )
 }
