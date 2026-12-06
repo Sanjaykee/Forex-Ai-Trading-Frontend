@@ -1,6 +1,9 @@
+import { useEffect, useState } from 'react'
 import { NavLink, useNavigate } from 'react-router-dom'
-import { LayoutDashboard, Radio, TrendingUp, BookOpen, BarChart2, Settings, LogOut, Bot } from 'lucide-react'
+import { LayoutDashboard, Radio, TrendingUp, BookOpen, BarChart2, Settings, LogOut, Bot, Users } from 'lucide-react'
 import useStore from '../../store/signalStore'
+import { authAPI } from '../../services/api'
+import ConfirmModal from '../common/ConfirmModal'
 
 const nav = [
   { to: '/dashboard',   icon: LayoutDashboard, label: 'Dashboard'   },
@@ -13,8 +16,21 @@ const nav = [
 ]
 
 export default function Layout({ children }) {
-  const { logout } = useStore()
-  const navigate   = useNavigate()
+  const { user, token, setUser, logout } = useStore()
+  const [confirmLogout, setConfirmLogout] = useState(false)
+  const navigate = useNavigate()
+
+  useEffect(() => {
+    if (token && !user?.role) {
+      authAPI.me()
+        .then((res) => setUser(res.data))
+        .catch(() => {})
+    }
+  }, [token])
+
+  const items = user?.role === 'admin'
+    ? [...nav, { to: '/admin/users', icon: Users, label: 'Users' }]
+    : nav
 
   const handleLogout = () => { logout(); navigate('/login') }
 
@@ -35,7 +51,7 @@ export default function Layout({ children }) {
           <p className="text-xs text-wait mt-0.5">$1 Risk Per Trade</p>
         </div>
         <nav className="flex-1 p-3 space-y-1">
-          {nav.map(({ to, icon: Icon, label }) => (
+          {items.map(({ to, icon: Icon, label }) => (
             <NavLink key={to} to={to}
               className={({ isActive }) =>
                 `flex items-center gap-3 px-3 py-2 rounded-lg text-sm transition-colors ${
@@ -45,12 +61,24 @@ export default function Layout({ children }) {
             </NavLink>
           ))}
         </nav>
-        <button onClick={handleLogout}
+        <button onClick={() => setConfirmLogout(true)}
           className="flex items-center gap-3 px-6 py-4 text-sm text-wait hover:text-sell border-t border-border">
           <LogOut size={16} /> Logout
         </button>
       </aside>
       <main className="flex-1 overflow-auto p-6">{children}</main>
+      <ConfirmModal
+        open={confirmLogout}
+        title="Confirm Logout"
+        message="Are you sure you want to log out of your ForexAI session?"
+        confirmLabel="Logout"
+        tone="danger"
+        onCancel={() => setConfirmLogout(false)}
+        onConfirm={() => {
+          setConfirmLogout(false)
+          handleLogout()
+        }}
+      />
     </div>
   )
 }

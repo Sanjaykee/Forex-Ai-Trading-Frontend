@@ -9,10 +9,17 @@ import Trades      from './pages/Trades'
 import Performance from './pages/Performance'
 import Settings    from './pages/Settings'
 import Chat        from './pages/Chat'
+import AdminUsers  from './pages/AdminUsers'
 
 function Protected({ children }) {
   const { token } = useStore()
   return token ? children : <Navigate to="/login" replace />
+}
+
+function AdminOnly({ children }) {
+  const { user } = useStore()
+  if (user && user.role !== 'admin') return <Navigate to="/dashboard" replace />
+  return children
 }
 
 export default function App() {
@@ -32,6 +39,7 @@ export default function App() {
                 <Route path="/performance" element={<Performance />} />
                 <Route path="/chat"        element={<Chat />}        />
                 <Route path="/settings"    element={<Settings />}    />
+                <Route path="/admin/users" element={<AdminOnly><AdminUsers /></AdminOnly>} />
               </Routes>
             </Layout>
           </Protected>
