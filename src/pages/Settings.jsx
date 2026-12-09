@@ -9,7 +9,7 @@ export default function Settings() {
   const isAdmin  = (user?.role || '').toLowerCase() === 'admin'
   const [activeTab, setActiveTab] = useState('broker') // 'broker' | 'telegram' | 'strategy'
   const [mt5, setMt5]         = useState({ mt5_login: '', mt5_password: '', mt5_server: '', telegram_chat_id: '' })
-  const [risk, setRisk]       = useState({ max_risk_usd: 1, max_trades_day: 2, max_losses_day: 2, rr_ratio: 2 })
+  const [risk, setRisk]       = useState({ max_risk_usd: 1, max_trades_day: 2, max_losses_day: 2, max_consec_losses: 2, rr_ratio: 2 })
   const [dataSource, setDataSource] = useState('')
   const [hasPassword, setHasPassword] = useState(false)
   const [telegramChatId, setTelegramChatId] = useState('')
@@ -49,10 +49,11 @@ export default function Settings() {
       settingsAPI.get().then(r => {
         const s = r.data
         setRisk({
-          max_risk_usd:   parseFloat(s.max_risk_usd  || 1),
-          max_trades_day: parseInt(s.max_trades_day  || 2),
-          max_losses_day: parseInt(s.max_losses_day  || 2),
-          rr_ratio:       parseFloat(s.rr_ratio      || 2),
+          max_risk_usd:      parseFloat(s.max_risk_usd      || 1),
+          max_trades_day:    parseInt(s.max_trades_day      || 2),
+          max_losses_day:    parseInt(s.max_losses_day      || 2),
+          max_consec_losses: parseInt(s.max_consec_losses   || 2),
+          rr_ratio:          parseFloat(s.rr_ratio          || 2),
         })
         if (Array.isArray(s.strategy_models) && s.strategy_models.length > 0) {
           setStrategyModels(s.strategy_models.map(m => ({
@@ -749,10 +750,11 @@ export default function Settings() {
           <h4 className="text-sm font-semibold text-white">Risk Management</h4>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             {[
-              { label: 'Default Fallback Risk ($)', key: 'max_risk_usd',   step: 0.5 },
-              { label: 'Max Trades Per Day',        key: 'max_trades_day', step: 1   },
-              { label: 'Max Losses Per Day',        key: 'max_losses_day', step: 1   },
-              { label: 'Risk:Reward Ratio (1:X)',   key: 'rr_ratio',       step: 0.5 },
+              { label: 'Default Fallback Risk ($)',       key: 'max_risk_usd',      step: 0.5 },
+              { label: 'Max Trades Per Day',              key: 'max_trades_day',    step: 1   },
+              { label: 'Max Losses Per Day (Overall)',      key: 'max_losses_day',    step: 1   },
+              { label: 'Max Consecutive Losses (Per Pair)', key: 'max_consec_losses', step: 1 },
+              { label: 'Risk:Reward Ratio (1:X)',         key: 'rr_ratio',          step: 0.5 },
             ].map(({ label, key, step }) => (
               <div key={key}>
                 <label className="text-xs text-wait block mb-1">{label}</label>
