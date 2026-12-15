@@ -9,7 +9,10 @@ export default function Settings() {
   const isAdmin  = (user?.role || '').toLowerCase() === 'admin'
   const [activeTab, setActiveTab] = useState('broker') // 'broker' | 'telegram' | 'strategy'
   const [mt5, setMt5]         = useState({ mt5_login: '', mt5_password: '', mt5_server: '', telegram_chat_id: '' })
-  const [risk, setRisk]       = useState({ max_risk_usd: 1, max_trades_day: 2, max_losses_day: 2, max_consec_losses: 2, rr_ratio: 2 })
+  const [risk, setRisk]       = useState({
+    max_risk_usd: 1, max_trades_day: 2, max_losses_day: 2, max_consec_losses: 2,
+    asian_max_losses: 1, london_max_losses: 2, newyork_max_losses: 3, rr_ratio: 2,
+  })
   const [dataSource, setDataSource] = useState('')
   const [hasPassword, setHasPassword] = useState(false)
   const [telegramChatId, setTelegramChatId] = useState('')
@@ -49,11 +52,14 @@ export default function Settings() {
       settingsAPI.get().then(r => {
         const s = r.data
         setRisk({
-          max_risk_usd:      parseFloat(s.max_risk_usd      || 1),
-          max_trades_day:    parseInt(s.max_trades_day      || 2),
-          max_losses_day:    parseInt(s.max_losses_day      || 2),
-          max_consec_losses: parseInt(s.max_consec_losses   || 2),
-          rr_ratio:          parseFloat(s.rr_ratio          || 2),
+          max_risk_usd:       parseFloat(s.max_risk_usd      || 1),
+          max_trades_day:     parseInt(s.max_trades_day      || 2),
+          max_losses_day:     s.max_losses_day != null ? parseInt(s.max_losses_day) : 2,
+          max_consec_losses:  parseInt(s.max_consec_losses   || 2),
+          asian_max_losses:   s.asian_max_losses != null ? parseInt(s.asian_max_losses) : 1,
+          london_max_losses:  s.london_max_losses != null ? parseInt(s.london_max_losses) : 2,
+          newyork_max_losses: s.newyork_max_losses != null ? parseInt(s.newyork_max_losses) : 3,
+          rr_ratio:           parseFloat(s.rr_ratio          || 2),
         })
         if (Array.isArray(s.strategy_models) && s.strategy_models.length > 0) {
           setStrategyModels(s.strategy_models.map(m => ({
@@ -754,6 +760,9 @@ export default function Settings() {
               { label: 'Max Trades Per Day',              key: 'max_trades_day',    step: 1   },
               { label: 'Max Losses Per Day (Overall)',      key: 'max_losses_day',    step: 1   },
               { label: 'Max Consecutive Losses (Per Pair)', key: 'max_consec_losses', step: 1 },
+              { label: 'Asian Max Losses / Session',        key: 'asian_max_losses',  step: 1   },
+              { label: 'London Max Losses / Session',       key: 'london_max_losses', step: 1   },
+              { label: 'New York Max Losses / Session',     key: 'newyork_max_losses', step: 1  },
               { label: 'Risk:Reward Ratio (1:X)',         key: 'rr_ratio',          step: 0.5 },
             ].map(({ label, key, step }) => (
               <div key={key}>
