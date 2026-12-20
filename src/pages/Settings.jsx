@@ -12,6 +12,8 @@ export default function Settings() {
   const [risk, setRisk]       = useState({
     max_risk_usd: 1, max_trades_day: 2, max_losses_day: 2, max_consec_losses: 2,
     asian_max_losses: 1, london_max_losses: 2, newyork_max_losses: 3, rr_ratio: 2,
+    gold_max_risk_usd: 1, gold_max_trades_day: 10, gold_max_losses_day: 3, gold_max_consec_losses: 2,
+    gold_asian_max_losses: 2, gold_london_max_losses: 2, gold_newyork_max_losses: 2, gold_rr_ratio: 1,
   })
   const [dataSource, setDataSource] = useState('')
   const [hasPassword, setHasPassword] = useState(false)
@@ -32,14 +34,21 @@ export default function Settings() {
     {
       model_code: 'U6_SNIPER',
       display_name: 'U6 Sniper',
-      description: 'High-WR A++ Tier (Top 8 Sniper pairs, Pure SMC, No Judas open, D1 ADX >= 20)',
+      description: 'High-WR A++ Tier (Pure SMC, No Judas open, D1 ADX >= 20)',
       is_enabled: true,
       risk_usd: 1,
     },
     {
-      model_code: 'U1_STANDARD',
-      display_name: 'U1 Standard',
-      description: 'Base H4-aligned setups (8 clean pairs, D1 ADX >= 18, 1:2.0 RR, Asian + London)',
+      model_code: 'U7_RAID_RSI',
+      display_name: 'U7 Raid RSI',
+      description: 'Session/4h Liquidity Raid + M15 RSI Exhaustion + M5 CHoCH -> 65% OB Limit (1:2.0 RR)',
+      is_enabled: true,
+      risk_usd: 1,
+    },
+    {
+      model_code: 'G3_GOLD_1R',
+      display_name: 'G3 Gold 1R',
+      description: 'XAUUSD Only: M15 EMA20/50 Trend -> M5 EMA20 Pullback -> M1 Micro-CHoCH Immediate Market (1:1.0 RR)',
       is_enabled: true,
       risk_usd: 1,
     },
@@ -52,14 +61,22 @@ export default function Settings() {
       settingsAPI.get().then(r => {
         const s = r.data
         setRisk({
-          max_risk_usd:       parseFloat(s.max_risk_usd      || 1),
-          max_trades_day:     parseInt(s.max_trades_day      || 2),
-          max_losses_day:     s.max_losses_day != null ? parseInt(s.max_losses_day) : 2,
-          max_consec_losses:  parseInt(s.max_consec_losses   || 2),
-          asian_max_losses:   s.asian_max_losses != null ? parseInt(s.asian_max_losses) : 1,
-          london_max_losses:  s.london_max_losses != null ? parseInt(s.london_max_losses) : 2,
-          newyork_max_losses: s.newyork_max_losses != null ? parseInt(s.newyork_max_losses) : 3,
-          rr_ratio:           parseFloat(s.rr_ratio          || 2),
+          max_risk_usd:            parseFloat(s.max_risk_usd      || 1),
+          max_trades_day:          parseInt(s.max_trades_day      || 2),
+          max_losses_day:          s.max_losses_day != null ? parseInt(s.max_losses_day) : 2,
+          max_consec_losses:       parseInt(s.max_consec_losses   || 2),
+          asian_max_losses:        s.asian_max_losses != null ? parseInt(s.asian_max_losses) : 1,
+          london_max_losses:       s.london_max_losses != null ? parseInt(s.london_max_losses) : 2,
+          newyork_max_losses:      s.newyork_max_losses != null ? parseInt(s.newyork_max_losses) : 3,
+          rr_ratio:                parseFloat(s.rr_ratio          || 2),
+          gold_max_risk_usd:       parseFloat(s.gold_max_risk_usd ?? 1),
+          gold_max_trades_day:     s.gold_max_trades_day != null ? parseInt(s.gold_max_trades_day) : 10,
+          gold_max_losses_day:     s.gold_max_losses_day != null ? parseInt(s.gold_max_losses_day) : 3,
+          gold_max_consec_losses:  s.gold_max_consec_losses != null ? parseInt(s.gold_max_consec_losses) : 2,
+          gold_asian_max_losses:   s.gold_asian_max_losses != null ? parseInt(s.gold_asian_max_losses) : 2,
+          gold_london_max_losses:  s.gold_london_max_losses != null ? parseInt(s.gold_london_max_losses) : 2,
+          gold_newyork_max_losses: s.gold_newyork_max_losses != null ? parseInt(s.gold_newyork_max_losses) : 2,
+          gold_rr_ratio:           parseFloat(s.gold_rr_ratio ?? 1),
         })
         if (Array.isArray(s.strategy_models) && s.strategy_models.length > 0) {
           setStrategyModels(s.strategy_models.map(m => ({
@@ -753,17 +770,43 @@ export default function Settings() {
         )}
 
         <div className="pt-4 border-t border-border space-y-4">
-          <h4 className="text-sm font-semibold text-white">Risk Management</h4>
+          <h4 className="text-sm font-semibold text-white">Forex Risk &amp; Session Management</h4>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             {[
-              { label: 'Default Fallback Risk ($)',       key: 'max_risk_usd',      step: 0.5 },
-              { label: 'Max Trades Per Day',              key: 'max_trades_day',    step: 1   },
-              { label: 'Max Losses Per Day (Overall)',      key: 'max_losses_day',    step: 1   },
-              { label: 'Max Consecutive Losses (Per Pair)', key: 'max_consec_losses', step: 1 },
-              { label: 'Asian Max Losses / Session',        key: 'asian_max_losses',  step: 1   },
-              { label: 'London Max Losses / Session',       key: 'london_max_losses', step: 1   },
-              { label: 'New York Max Losses / Session',     key: 'newyork_max_losses', step: 1  },
-              { label: 'Risk:Reward Ratio (1:X)',         key: 'rr_ratio',          step: 0.5 },
+              { label: 'Default Fallback Risk ($)',         key: 'max_risk_usd',       step: 0.5 },
+              { label: 'Max Trades Per Day (Per Pair)',     key: 'max_trades_day',     step: 1   },
+              { label: 'Max Losses Per Day (Forex Overall)',key: 'max_losses_day',     step: 1   },
+              { label: 'Max Consecutive Losses (Per Pair)', key: 'max_consec_losses',  step: 1   },
+              { label: 'Asian Max Losses / Session',        key: 'asian_max_losses',   step: 1   },
+              { label: 'London Max Losses / Session',       key: 'london_max_losses',  step: 1   },
+              { label: 'New York Max Losses / Session',     key: 'newyork_max_losses', step: 1   },
+              { label: 'Risk:Reward Ratio (1:X)',           key: 'rr_ratio',           step: 0.5 },
+            ].map(({ label, key, step }) => (
+              <div key={key}>
+                <label className="text-xs text-wait block mb-1">{label}</label>
+                <input type="number" step={step} min={0}
+                  className="w-full bg-dark border border-border rounded-lg px-4 py-2 text-white text-sm outline-none focus:border-accent"
+                  value={risk[key]} onChange={e => setRisk({ ...risk, [key]: e.target.value === '' ? 0 : parseFloat(e.target.value) })} />
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className="pt-4 border-t border-border space-y-4">
+          <div className="flex items-center justify-between">
+            <h4 className="text-sm font-semibold text-yellow-400">Gold (XAUUSD) Independent Risk &amp; Session Settings</h4>
+            <span className="text-[11px] text-wait">Isolated from Forex limits</span>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {[
+              { label: 'Gold Fallback Risk ($)',             key: 'gold_max_risk_usd',       step: 0.5 },
+              { label: 'Gold Max Trades Per Day',            key: 'gold_max_trades_day',     step: 1   },
+              { label: 'Gold Max Losses Per Day',            key: 'gold_max_losses_day',     step: 1   },
+              { label: 'Gold Max Consecutive Losses',        key: 'gold_max_consec_losses',  step: 1   },
+              { label: 'Gold Asian Max Losses / Session',    key: 'gold_asian_max_losses',   step: 1   },
+              { label: 'Gold London Max Losses / Session',   key: 'gold_london_max_losses',  step: 1   },
+              { label: 'Gold New York Max Losses / Session', key: 'gold_newyork_max_losses', step: 1   },
+              { label: 'Gold Risk:Reward Ratio (1:X)',       key: 'gold_rr_ratio',           step: 0.5 },
             ].map(({ label, key, step }) => (
               <div key={key}>
                 <label className="text-xs text-wait block mb-1">{label}</label>
